@@ -88,7 +88,7 @@ function geom(){
   if(W*H*DPR*DPR>4.5e6)DPR=Math.max(1,Math.sqrt(4.5e6/(W*H)));
   R=Math.min(W*.44,H*.34);CX=W/2;CY=H*.53;
   TH=Math.max(9,R*.085);WT=Math.max(TH*1.8,(CY-R)*.42);YB=CY+R*.9;
-  E=R*.17;PAD=Math.ceil(E*2.1+6);
+  E=R*.28;PAD=Math.ceil(E*2.1+6);
   const top=WT+TH*.6,avail=CY-R*1.08-top,ph=Math.min(R*.27,avail*.62);
   PL={ph,pw:ph*2.5,py:top+(avail-ph)/2,on:ph>=16};
   cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);
@@ -324,7 +324,7 @@ function bambooLayer(){
     for(let i=0;i<n;i++){const a=(dir>0?.5+i*.12:Math.PI-.5-i*.12)+(r()-.5)*1.4;leaf(ex+(r()-.5)*6,ey+(r()-.5)*6,a,R*(.2+r()*.14),R*(.035+r()*.02),dir>0&&r()<.6)}};
   const top=CY-R*.55,low=YB-R*.1;
   for(const c of culms)for(let y=-pb+R*.1;y<H;y+=R*(.16+r()*.14)){if(y>top&&y<low&&r()<.85)continue;spray(cxF(c,y),y,r()<.62?1:-1,3+(r()*4|0))}
-  return{c:o.c,x0,y0,w,h,d:-.3};
+  return{c:o.c,x0,y0,w,h,d:-.35};
 }
 
 function scene(){
@@ -386,15 +386,15 @@ const ptr={x:0,y:0,on:false,down:false,sx:0,sy:0,moved:false,t:-1e9,mouse:false}
 function update(dt,now,T){
   let tx=0,ty=0,sensor=false;
   if(M.mode==='orient'&&M.c1){
-    const k=1-Math.exp(-dt/3),v=M.vw;for(let i=0;i<3;i++)v[i]+=(M.c3[i]-v[i])*k;const n=Math.hypot(v[0],v[1],v[2])||1;for(let i=0;i<3;i++)v[i]/=n;
+    const k=1-Math.exp(-dt/6),v=M.vw;for(let i=0;i<3;i++)v[i]+=(M.c3[i]-v[i])*k;const n=Math.hypot(v[0],v[1],v[2])||1;for(let i=0;i<3;i++)v[i]/=n;
     tx=dot(M.c1,v);ty=dot(M.c2,v);sensor=true;
-  }else if(M.mode==='gyro'){const k=Math.exp(-dt/3);M.gx*=k;M.gy*=k;tx=-Math.sin(M.gy);ty=Math.sin(M.gx);sensor=true}
+  }else if(M.mode==='gyro'){const k=Math.exp(-dt/6);M.gx*=k;M.gy*=k;tx=-Math.sin(M.gy);ty=Math.sin(M.gx);sensor=true}
   if(sensor){
     const a=scrAngle(),sx=tx*Math.cos(a)+ty*Math.sin(a),su=-tx*Math.sin(a)+ty*Math.cos(a);
-    tx=soft(sx/.28);ty=soft(-su/.28);
+    tx=soft(sx/.17);ty=soft(-su/.17);
     if(ptr.down&&ptr.on){tx=clamp(tx+ptr.x);ty=clamp(ty+ptr.y)}
   }else if(ptr.on){tx=ptr.x;ty=ptr.y}
-  else if(!reduce.matches&&now-ptr.t>2500){tx=.62*Math.sin(T*.23)+.12*Math.sin(T*.61);ty=.3*Math.sin(T*.17+1)}
+  else if(!reduce.matches&&now-ptr.t>2500){tx=.5*Math.sin(T*.23)+.1*Math.sin(T*.61);ty=.25*Math.sin(T*.17+1)}
   const k=1-Math.exp(-dt*(sensor?12:4));eye.x+=(tx-eye.x)*k;eye.y+=(ty-eye.y)*k;
   // springy inertia for the near layers, pushed by the accelerometer
   const Gp=reduce.matches?1.5:4;
