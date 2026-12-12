@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Moon gate garden</string>
+    <string name="description">A night garden in 3D seen through a round moon gate. Tilt your phone to look around.</string>
+    <string name="no_picker">Open your wallpaper settings and choose Moon gate garden.</string>
+</resources>

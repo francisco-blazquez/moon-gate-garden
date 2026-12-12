@@ -1,0 +1,95 @@
+name: Android live wallpaper
+
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', 'index.html', 'flat.html', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-wallpaper
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Bundle the page, Three.js and the plaque font
+        run: |
+          A=android/app/src/main/assets
+          mkdir -p "$A"
+          cp index.html flat.html "$A/"
+          npm pack three@0.170.0 --silent
+          tar -xzf three-0.170.0.tgz package/build/three.module.js
+          mv package/build/three.module.js "$A/"
+          UA='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'
+          url=$(curl -fsS -A "$UA" 'https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&text=%E9%82%80%E6%9C%88' | grep -o 'https://[^)]*' | head -1 || true)
+          if [ -n "$url" ]; then curl -fsSL -o "$A/mashan.woff2" "$url" || true; fi
+          ls -la "$A"
+
+      # The signing key lives only in this repository's Actions cache, so updates install over
+      # the previous version. If the cache is ever evicted, a new key is made and the app must be
+      # uninstalled once before installing the next build.
+      - name: Restore signing key
+        uses: actions/cache@v4
+        with:
+          path: |
+            android/app/release.jks
+            android/app/release.pass
+          key: wallpaper-signing-key-v1
+
+      - name: Create signing key if missing
+        run: |
+          cd android/app
+          if [ ! -f release.jks ]; then
+            head -c 24 /dev/urandom | base64 | tr -d '/+=' > release.pass
+            keytool -genkeypair -keystore release.jks -alias garden -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$(cat release.pass)" -keypass "$(cat release.pass)" -dname "CN=Moon gate garden"
+          fi
+
+      - name: Build
+        run: |
+          export KEYSTORE_PASSWORD="$(cat android/app/release.pass)"
+          gradle -p android --no-daemon assembleRelease
+          cp android/app/build/outputs/apk/release/app-release.apk moon-gate-garden.apk
+
+      - name: Publish to the "wallpaper" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view wallpaper >/dev/null 2>&1; then
+            gh release create wallpaper --title "Moon gate garden live wallpaper" --notes "Download moon-gate-garden.apk below on your Android phone, open it and allow your browser to install apps when asked. Then open Moon gate garden and tap Set as wallpaper."
+          fi
+          gh release upload wallpaper moon-gate-garden.apk --clobber
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Check the app and the wallpaper preview on an emulator
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash android/ci/check.sh
