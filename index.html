@@ -187,7 +187,9 @@ function eyeTarget(dt,now,T){
     dx=dot(M.c1,v);dy=dot(M.c2,v);sensor=true;
   }else if(M.mode==='gyro'){const k=Math.exp(-dt/6);M.gx*=k;M.gy*=k;dx=-Math.sin(M.gy);dy=Math.sin(M.gx);sensor=true}
   if(sensor){
-    const a=scrAngle(),sx=dx*Math.cos(a)+dy*Math.sin(a),su=-dx*Math.sin(a)+dy*Math.cos(a);
+    const a=scrAngle();let sx=dx*Math.cos(a)+dy*Math.sin(a),su=-dx*Math.sin(a)+dy*Math.cos(a);
+    // soft dead zone around the way the phone is being held: small sway is mostly ignored, real tilts pass
+    const dz=.04*clamp(+S.smooth||0,0,1),m2=sx*sx+su*su;if(dz>0){const f=m2/(m2+dz*dz);sx*=f;su*=f}
     ex=R*4.2*G*sx;ey=R*3*G*su;
     if(ptr.down&&ptr.on){ex+=ptr.x*1.2*R;ey-=ptr.y*.6*R}
   }else if(ptr.on){ex=ptr.x*1.5*R*G;ey=-ptr.y*.7*R*G}
@@ -533,7 +535,7 @@ function start(THREE){
   function follow(tx,ty,dt){
     if(dt<=0)return;
     const ad=alpha(1,dt),rx=(tx-eye.x)/dt/R,ry=(ty-eye.y)/dt/R;EF.dx+=ad*(rx-EF.dx);EF.dy+=ad*(ry-EF.dy);
-    const a=alpha(5*Math.pow(.03,clamp(+S.smooth||0,0,1))+.8*Math.hypot(EF.dx,EF.dy),dt);
+    const sm=clamp(+S.smooth||0,0,1),a=alpha(4*Math.pow(.02,sm)+.8*(1-.75*sm)*Math.hypot(EF.dx,EF.dy),dt);
     eye.x+=a*(tx-eye.x);eye.y+=a*(ty-eye.y);
   }
   window.__wp.eye=()=>[eye.x/R,eye.y/R];
