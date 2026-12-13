@@ -30,12 +30,16 @@ drawn() {
 adb shell am start -n garden.moongate.wallpaper/.MainActivity
 drawn 1 240; sleep 12
 shot app
+echo "---- page log (app)"
+adb logcat -d -s MoonGate | tail -20
+# start counting again for the preview: older lines can scroll out of the log buffer
+adb logcat -c
 adb shell am start -a android.service.wallpaper.CHANGE_LIVE_WALLPAPER \
   --ecn android.service.wallpaper.extra.LIVE_WALLPAPER_COMPONENT garden.moongate.wallpaper/.GardenWallpaperService
-drawn 2 240; sleep 12
+drawn 1 240; sleep 12
 shot preview
 adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | head -3
-echo "---- page log"
-adb logcat -d -s MoonGate | tail -40
+echo "---- page log (wallpaper preview)"
+adb logcat -d -s MoonGate | tail -20
 echo "---- system log"
 adb logcat -d | grep -iE "AndroidRuntime|FATAL|Presentation|chromium.*(ERROR|crash)|WebGL|GL error" | grep -v "^--" | tail -60
