@@ -42,6 +42,7 @@ html.wall #tog,html.wall #hint,html.wall #panel{display:none!important}
 <div id="panel" role="dialog" aria-label="Wallpaper settings" hidden>
  <div class="r"><span id="mstat">Pointer</span><button id="en" class="b p" type="button" hidden>Enable motion</button></div>
  <label class="r" for="depth">Depth <input id="depth" type="range" min="0.3" max="2" step="0.05"></label>
+ <label class="r" for="smooth">Smoothing <input id="smooth" type="range" min="0" max="1" step="0.05"></label>
  <label class="r" for="flies">Fireflies <input id="flies" type="checkbox"></label>
  <label class="r" for="lite">Save battery (30 fps) <input id="lite" type="checkbox"></label>
  <div class="r"><button id="rc" class="b" type="button">Recenter</button><button id="fs" class="b" type="button">Full screen</button></div>
@@ -58,7 +59,7 @@ const cv=$('cv'),hintEl=$('hint'),tog=$('tog'),panel=$('panel'),mstat=$('mstat')
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 const coarse=matchMedia('(pointer: coarse)').matches;
 const DEG=Math.PI/180,TAU=Math.PI*2,KEY='moon-gate-garden';
-const S={depth:1,flies:true,lite:false};
+const S={depth:1,smooth:.6,flies:true,lite:false};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const clamp=(v,a=-1,b=1)=>Math.max(a,Math.min(b,v));
@@ -234,11 +235,12 @@ cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 cv.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&!ptr.down){ptr.on=false;ptr.t=performance.now()}});
 tog.addEventListener('click',()=>{panel.hidden=!panel.hidden;tog.setAttribute('aria-expanded',String(!panel.hidden));status();showUI()});
 en.addEventListener('click',()=>{M.perm='ask';askMotion()});
-const dIn=$('depth'),fIn=$('flies'),lIn=$('lite');
-const showS=()=>{dIn.value=S.depth;fIn.checked=!!S.flies;lIn.checked=!!S.lite};showS();
+const dIn=$('depth'),sIn=$('smooth'),fIn=$('flies'),lIn=$('lite');
+const showS=()=>{dIn.value=S.depth;sIn.value=S.smooth;fIn.checked=!!S.flies;lIn.checked=!!S.lite};showS();
 function loadS(){try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}showS()}
 addEventListener('storage',e=>{if(e.key===KEY)loadS()});
 dIn.addEventListener('input',()=>{S.depth=+dIn.value;save()});
+sIn.addEventListener('input',()=>{S.smooth=+sIn.value;save()});
 fIn.addEventListener('change',()=>{S.flies=fIn.checked;save()});
 lIn.addEventListener('change',()=>{S.lite=lIn.checked;save()});
 $('rc').addEventListener('click',()=>{if(M.c3)M.vw=M.c3.slice();M.gx=M.gy=0;eye.x=eye.y=0;ptr.x=ptr.y=0});
@@ -525,12 +527,23 @@ function start(THREE){
   else setTimeout(()=>{if(M.mode!=='none')hint('Tilt your phone to look through the gate');else if(M.perm==='ask')hint('Tap anywhere to let the garden follow your phone')},700);
   if(!WALL)showUI();
   let last=performance.now(),Tm=0,running=true,raf=0;
+  // adaptive low-pass (one-euro filter) on the eye while the sensors drive it: still hands get a low
+  // cutoff that removes tremor, deliberate tilts raise the cutoff so the view keeps up
+  const EF={dx:0,dy:0},alpha=(c,dt)=>1/(1+1/(2*Math.PI*c*dt));
+  function follow(tx,ty,dt){
+    if(dt<=0)return;
+    const ad=alpha(1,dt),rx=(tx-eye.x)/dt/R,ry=(ty-eye.y)/dt/R;EF.dx+=ad*(rx-EF.dx);EF.dy+=ad*(ry-EF.dy);
+    const a=alpha(5*Math.pow(.03,clamp(+S.smooth||0,0,1))+.8*Math.hypot(EF.dx,EF.dy),dt);
+    eye.x+=a*(tx-eye.x);eye.y+=a*(ty-eye.y);
+  }
+  window.__wp.eye=()=>[eye.x/R,eye.y/R];
   window.__wp.vis=v=>{if(v&&!running){running=true;last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(frame)}else if(!v)running=false};
   function frame(now){
     if(!running)return;
     if(now-last<(S.lite?31:10)){raf=requestAnimationFrame(frame);return}
     const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;Tm+=reduce.matches?dt*.3:dt;
-    const[tx,ty,sensor]=eyeTarget(dt,now,Tm),k=1-Math.exp(-dt*(sensor?12:4));eye.x+=(tx-eye.x)*k;eye.y+=(ty-eye.y)*k;
+    const[tx,ty,sensor]=eyeTarget(dt,now,Tm);
+    if(sensor)follow(tx,ty,dt);else{const k=1-Math.exp(-dt*4);eye.x+=(tx-eye.x)*k;eye.y+=(ty-eye.y)*k;EF.dx=EF.dy=0}
     physics(dt,Tm);animate(Tm);setCam(eye.x,eye.y);renderer.render(scene,cam);raf=requestAnimationFrame(frame);
   }
   raf=requestAnimationFrame(frame);
