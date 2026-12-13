@@ -111,7 +111,9 @@ export function createEngine(THREE, canvas, opt = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
   const HDR = renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');
   const RTT = HDR ? THREE.HalfFloatType : THREE.UnsignedByteType;
-  const MSAA = Math.min(4, renderer.capabilities.maxSamples || 0);
+  // multisampling only where this GPU offers it for the HDR format
+  let MSAA = Math.min(4, renderer.capabilities.maxSamples || 0);
+  try { const gl = renderer.getContext(), s = gl.getInternalformatParameter(gl.RENDERBUFFER, HDR ? gl.RGBA16F : gl.RGBA8, gl.SAMPLES); MSAA = s && s.length ? Math.min(MSAA, Math.max(...s)) : 0; } catch (err) { MSAA = 0; }
   const ANISO = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   renderer.setPixelRatio(1);
   renderer.setClearColor(0x000000, 1);

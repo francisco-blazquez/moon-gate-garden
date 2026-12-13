@@ -203,7 +203,7 @@ Promise.all([import(THREE_URL),import('./js/engine.js')]).then(([THREE,E])=>star
 function start(THREE,E){
   let eng;
   try{eng=E.createEngine(THREE,cv,{fixed:/[?&]q=1\b/.test(Q)})}catch(err){console.error(err);flat();return}
-  let W=0,H=0,cur='',busy=false,ready=false;
+  let W=0,H=0,cur='',busy=false,ready=false,nf=0,tLoad=0;
   const box=$('scenes'),btns={};
   for(const id in SCENES){const b=document.createElement('button');b.type='button';b.className='s';b.setAttribute('role','radio');b.textContent=SCENES[id];b.addEventListener('click',()=>{S.scene=id;save();show(id)});box.appendChild(b);btns[id]=b}
   const mark=()=>{for(const id in btns)btns[id].setAttribute('aria-checked',String(id===S.scene))};
@@ -211,12 +211,13 @@ function start(THREE,E){
     if(!SCENES[id])id='garden';
     mark();
     if(busy||(id===cur&&W===innerWidth&&H===innerHeight))return;
-    busy=true;
+    busy=true;const t0=performance.now();
     if(!WALL&&cur){hintEl.textContent='Loading '+SCENES[id]+'…';hintEl.classList.add('on');await new Promise(r=>setTimeout(r,40))}
     try{
       const def=(await import('./js/scenes/'+id+'.js')).default;
       W=innerWidth;H=innerHeight;eng.resize(W,H);eng.load(def,W,H);
-      VIEW.R=eng.F.unit;cur=id;eye.x=eye.y=0;cv.setAttribute('aria-label',def.alt);
+      VIEW.R=eng.F.unit;cur=id;eye.x=eye.y=0;cv.setAttribute('aria-label',def.alt);nf=0;tLoad=performance.now();
+      console.log('wallpaper: scene '+id+' built in '+Math.round(tLoad-t0)+' ms '+JSON.stringify(eng.info()));
     }catch(err){console.error(err);busy=false;if(id!=='garden'){S.scene='garden';return show('garden')}flat();return}
     busy=false;hintEl.classList.remove('on');
     if(S.scene!==cur)return show(S.scene);
@@ -253,6 +254,8 @@ function start(THREE,E){
     physics(dt,Tm);
     inp.ex=eye.x;inp.ey=eye.y;inp.ix=ip.x/40;inp.iy=ip.y/40;inp.particles=!!S.flies;
     eng.render(Tm,dt,inp);
+    if(++nf===1)console.log('wallpaper: first frame of '+cur+' after '+Math.round(performance.now()-tLoad)+' ms');
+    else if(nf===90)console.log('wallpaper: 90 frames of '+cur+' in '+Math.round(performance.now()-tLoad)+' ms '+JSON.stringify(eng.info()));
     raf=requestAnimationFrame(frame);
   }
   show(S.scene).then(()=>{

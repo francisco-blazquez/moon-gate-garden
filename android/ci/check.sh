@@ -19,12 +19,23 @@ for i in range(0, len(b), 4000):
 print('SHOT-END', sys.argv[1])
 PY
 }
+# wait until the page reports its nth "first frame" line (the scene is built and has drawn), at most $2 seconds
+drawn() {
+  for i in $(seq 1 "$2"); do
+    [ "$(adb logcat -d -s MoonGate | grep -c 'wallpaper: first frame')" -ge "$1" ] && return 0
+    sleep 1
+  done
+  echo "TIMEOUT waiting for scene $1 to draw"; return 1
+}
 adb shell am start -n garden.moongate.wallpaper/.MainActivity
-sleep 20
+drawn 1 240; sleep 12
 shot app
 adb shell am start -a android.service.wallpaper.CHANGE_LIVE_WALLPAPER \
   --ecn android.service.wallpaper.extra.LIVE_WALLPAPER_COMPONENT garden.moongate.wallpaper/.GardenWallpaperService
-sleep 20
+drawn 2 240; sleep 12
 shot preview
 adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | head -3
-adb logcat -d | grep -iE "MoonGate|chromium|AndroidRuntime|FATAL|wallpaper|Presentation|WindowManager" | grep -v "^--" | tail -120
+echo "---- page log"
+adb logcat -d -s MoonGate | tail -40
+echo "---- system log"
+adb logcat -d | grep -iE "AndroidRuntime|FATAL|Presentation|chromium.*(ERROR|crash)|WebGL|GL error" | grep -v "^--" | tail -60
