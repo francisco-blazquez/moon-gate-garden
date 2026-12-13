@@ -110,8 +110,10 @@ export default {
       mesh(new T.BoxGeometry(1.5, .17 + .25, .4), std({ color: 0x8a9296, roughness: .85 }), { p: [0, yw - .04, .2] });
       // plinth of grey brick
       const pb = e.blocks({ cols: 3, rows: 4, base: [150, 155, 158], vary: 12, gap: 4, seed: 8, depth: 4, rep: [2 * X / .9, .62 / .32] });
-      mesh(new T.BoxGeometry(2 * X, .62, .09), std({ ...pb, roughness: .9 }), { p: [0, yw + .31, .045] });
-      mesh(new T.BoxGeometry(2 * X, .05, .13), std({ color: 0x7a8388, roughness: .8 }), { p: [0, yw + .64, .06] });
+      // the plinth stops either side of the gate, so the round opening stays clear down to its sill
+      const gx = Math.sqrt(Math.max(0, R * R - Math.pow(yw + .67 - gy, 2))) + R * .1, pw = X - gx, pm = std({ ...pb, roughness: .9 }), cm = std({ color: 0x7a8388, roughness: .8 });
+      pb.map.repeat.set(pw / .9, .62 / .32); pb.normalMap.repeat.copy(pb.map.repeat);
+      for (const sx of [-1, 1]) { mesh(new T.BoxGeometry(pw, .62, .09), pm, { p: [sx * (gx + pw / 2), yw + .31, .045] }); mesh(new T.BoxGeometry(pw + .02, .05, .13), cm, { p: [sx * (gx + pw / 2 - .01), yw + .64, .06] }); }
     }
 
     // ---------- tiled coping ----------
