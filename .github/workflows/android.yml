@@ -3,7 +3,7 @@ name: Android live wallpaper
 on:
   push:
     branches: [main]
-    paths: ['android/**', 'index.html', 'flat.html', '.github/workflows/android.yml']
+    paths: ['android/**', 'index.html', 'flat.html', 'js/**', '.github/workflows/android.yml']
   workflow_dispatch:
 
 permissions:
@@ -34,13 +34,14 @@ jobs:
           A=android/app/src/main/assets
           mkdir -p "$A"
           cp index.html flat.html "$A/"
+          cp -r js "$A/"
           npm pack three@0.170.0 --silent
           tar -xzf three-0.170.0.tgz package/build/three.module.js
           mv package/build/three.module.js "$A/"
           UA='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'
-          url=$(curl -fsS -A "$UA" 'https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&text=%E9%82%80%E6%9C%88' | grep -o 'https://[^)]*' | head -1 || true)
+          url=$(curl -fsS -A "$UA" 'https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&text=%E9%82%80%E6%9C%88%E7%A5%88%E5%B9%B4%E6%AE%BF' | grep -o 'https://[^)]*' | head -1 || true)
           if [ -n "$url" ]; then curl -fsSL -o "$A/mashan.woff2" "$url" || true; fi
-          ls -la "$A"
+          ls -laR "$A"
 
       # The signing key lives only in this repository's Actions cache, so updates install over
       # the previous version. If the cache is ever evicted, a new key is made and the app must be
