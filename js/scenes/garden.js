@@ -75,7 +75,7 @@ export default {
 
     // ---------- sky and light ----------
     const moonDir = V3(-.3 * R, gy + .74 * R, -D).normalize();
-    e.sky({ zen: 0x01030a, hor: 0x1a2a36, gnd: 0x0a1016, glow: 0x16242e, glowP: 5, moonDir, moonSize: Math.atan(.15 * R / D), moonCol: [2.6, 2.45, 2.05], cloud: .44, cloudCol: 0x0c141b, cloudLit: 0x3c4852, stars: .07, env: .55 });
+    e.sky({ zen: 0x01030a, hor: 0x1a2a36, gnd: 0x0a1016, glow: 0x16242e, glowP: 5, moonDir, moonSize: Math.atan(.15 * R / D), moonCol: [1.5, 1.42, 1.2], halo: .3, cloud: .36, cloudCol: 0x0c141b, cloudLit: 0x2a343c, stars: .07, env: .55 });
     e.sun([-.55, .62, -.5], 0xa9c0de, .75, { center: [0, 2, -30], size: 42, dist: 100 });
     scene.add(new T.HemisphereLight(0x3a516a, 0x0b0e0d, 1));
     const fill = new T.DirectionalLight(0x8ea6c8, .5); fill.position.set(-.35, .5, 1); scene.add(fill);   // cool bounce light on what faces the viewer
@@ -108,12 +108,9 @@ export default {
       mesh(new T.TorusGeometry(R * 1.05, .06, 12, 128), stone, { p: [0, gy, .01] });
       mesh(new T.TorusGeometry(R * 1.01, .03, 8, 128), stone, { p: [0, gy, -Tk] });
       mesh(new T.BoxGeometry(1.5, .17 + .25, .4), std({ color: 0x8a9296, roughness: .85 }), { p: [0, yw - .04, .2] });
-      // plinth of grey brick
-      const pb = e.blocks({ cols: 3, rows: 4, base: [150, 155, 158], vary: 12, gap: 4, seed: 8, depth: 4, rep: [2 * X / .9, .62 / .32] });
-      // the plinth stops either side of the gate, so the round opening stays clear down to its sill
-      const gx = Math.sqrt(Math.max(0, R * R - Math.pow(yw + .67 - gy, 2))) + R * .1, pw = X - gx, pm = std({ ...pb, roughness: .9 }), cm = std({ color: 0x7a8388, roughness: .8 });
-      pb.map.repeat.set(pw / .9, .62 / .32); pb.normalMap.repeat.copy(pb.map.repeat);
-      for (const sx of [-1, 1]) { mesh(new T.BoxGeometry(pw, .62, .09), pm, { p: [sx * (gx + pw / 2), yw + .31, .045] }); mesh(new T.BoxGeometry(pw + .02, .05, .13), cm, { p: [sx * (gx + pw / 2 - .01), yw + .64, .06] }); }
+      // a low stone skirting either side of the gate
+      const gx = R * 1.16, pw = X - gx, cm = std({ color: 0x6f787d, roughness: .85 });
+      for (const sx of [-1, 1]) mesh(new T.BoxGeometry(pw, .12, .05), cm, { p: [sx * (gx + pw / 2), yw + .06, .025] });
     }
 
     // ---------- tiled coping ----------
@@ -167,7 +164,7 @@ export default {
 
     // ---------- wet paving in front of the wall, and the pond behind it ----------
     const pav = e.blocks({ cols: 2, rows: 4, base: [84, 90, 94], vary: 12, gap: 5, seed: 21, wear: .4 });
-    const floor = e.mirror({ z: (D + 2) / 2, w: 2 * X + 8, d: D + 2, map: pav.map, mapScale: 1 / 1.5, strength: 1, f0: .16, rough: .06, distort: .018, streak: 2.5, puddle: .6, amb: 0x222c36, nScale: .6, sunK: 0 });
+    const floor = e.mirror({ z: (D + 2) / 2, w: 2 * X + 8, d: D + 2, map: pav.map, mapScale: 1 / 1.5, strength: .5, f0: .03, rough: .3, distort: .035, streak: 3.5, puddle: 1, amb: 0x222c36, nScale: .6, sunK: 0 });
     e.mirror({ z: -Tk - 400, w: 1400, d: 800, deep: 0x040c12, strength: 1, f0: .035, rough: .32, distort: .035, streak: 4, glint: 0, nScale: .22, flow: [.01, .006] });
 
     // ---------- bamboo in front of the glass ----------
