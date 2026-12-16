@@ -72,27 +72,32 @@ void main(){
 }`;
 
 const MIR_V = 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }';
-const MIR_F = `uniform sampler2D tRefl, tRip, tMap, tNoise; uniform vec2 res, flow;
-uniform float time, strength, f0, rough, distort, streak, nScale, useMap, mapScale, puddle, glint, fogDensity, sunK;
-uniform vec3 deep, amb, sunDir, sunCol, fogColor, plPos[4], plCol[4];
+const MIR_F = `uniform sampler2D tRefl, tRip, tMap, tMapN, tNoise; uniform vec2 res, flow;
+uniform float time, strength, f0, rough, distort, streak, nScale, useMap, mapScale, puddle, glint, fogDensity, sunK, blur, bump, band;
+uniform vec3 deep, amb, sunDir, sunCol, fogColor, bandCol, plPos[4], plCol[4];
 varying vec3 vW;
 void main(){
   vec3 toEye = cameraPosition - vW; float dist = length(toEye); vec3 V = toEye / dist;
   vec2 uv = vW.xz * nScale;
   vec2 n2 = (texture2D(tRip, uv + time * flow).xy + texture2D(tRip, uv * 1.73 - time * flow.yx * 1.3 + .37).xy - 1.) * 2. * rough;
-  vec3 N = normalize(vec3(n2.x, 1., n2.y));
   float pm = mix(1., smoothstep(.38, .62, texture2D(tNoise, vW.xz * .13).b), puddle);
+  // slab joints and tooling break the reflection up wherever no water stands on the stone
+  vec2 pn = vec2(0.);
+  if (bump > 0.) pn = (texture2D(tMapN, vW.xz * mapScale).xy * 2. - 1.) * bump * (1. - .9 * pm);
+  vec3 N = normalize(vec3(n2.x + pn.x, 1., n2.y + pn.y));
   float fr = (f0 + (1. - f0) * pow(1. - max(dot(N, V), 0.), 5.)) * strength * mix(.3, 1., pm);
   vec2 suv = gl_FragCoord.xy / res;
   float att = mix(.3, 1., exp(-dist * .04));
-  vec2 ruv = vec2(suv.x, 1. - suv.y) + n2 * vec2(distort, distort * streak) * att;
+  vec2 ruv = vec2(suv.x, 1. - suv.y) + (n2 * vec2(distort, distort * streak) + pn * vec2(.03, .06)) * att;
   vec2 sv = vec2(0., distort * streak * .9 * att);
-  vec3 r = texture2D(tRefl, ruv).rgb * .4 + texture2D(tRefl, ruv + sv * (.6 + n2.y)).rgb * .22 + texture2D(tRefl, ruv - sv * (.5 - n2.x)).rgb * .22 + texture2D(tRefl, ruv + sv * 1.7).rgb * .16;
+  float lod = blur * mix(1., 1. - .75 * pm, step(.001, puddle));      // damp stone gives a soft image, standing water a sharp one
+  vec3 r = textureLod(tRefl, ruv, lod).rgb * .4 + textureLod(tRefl, ruv + sv * (.6 + n2.y), lod).rgb * .22 + textureLod(tRefl, ruv - sv * (.5 - n2.x), lod).rgb * .22 + textureLod(tRefl, ruv + sv * 1.7, lod).rgb * .16;
   vec3 base = deep;
   if (useMap > .5) {
     vec3 al = texture2D(tMap, vW.xz * mapScale).rgb;
-    vec3 li = amb + sunCol * max(sunDir.y, 0.) * sunK;
-    for (int i = 0; i < 4; i++) { vec3 L = plPos[i] - vW; float d2 = dot(L, L); li += plCol[i] * max(normalize(L).y, 0.) / (d2 + .05); }
+    if (band > 0.) { float ax = abs(vW.x); al *= mix(vec3(1.), bandCol, step(ax, band)) * (1. - .45 * smoothstep(.07, 0., abs(ax - band))); }
+    vec3 li = amb + sunCol * max(dot(N, sunDir), 0.) * sunK;
+    for (int i = 0; i < 4; i++) { vec3 L = plPos[i] - vW; float d2 = dot(L, L); li += plCol[i] * max(dot(N, normalize(L)), 0.) / (d2 + .05); }
     base = al * li * mix(1., .55, pm * puddle);
   }
   vec3 col = mix(base, r, clamp(fr, 0., 1.));
@@ -109,6 +114,7 @@ void main(){ float d = length(gl_PointCoord - .5) * 2.; float a = mix(smoothstep
 
 export function createEngine(THREE, canvas, opt = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+  renderer.info.autoReset = false;
   const HDR = renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');
   const RTT = HDR ? THREE.HalfFloatType : THREE.UnsignedByteType;
   // multisampling only where this GPU offers it for the HDR format
@@ -126,7 +132,7 @@ export function createEngine(THREE, canvas, opt = {}) {
   const persist = new Set(), mirrors = [], timeU = [], rts = [];
   const uRefl = { value: null }, uRes = { value: new THREE.Vector2(1, 1) }, uPscale = { value: 1 };
   let F = null, cur = null, yw = null, envRT = null, frames = 0, ez = 1;
-  let bw = 2, bh = 2, rw = 2, rh = 2, q = 1, sceneRT = null, reflRT = null, bl = [], slow = 0;
+  let bw = 2, bh = 2, rw = 2, rh = 2, q = 1, sceneRT = null, reflRT = null, bl = [], slow = 0, reflMips = false;
 
   // ---------- full-screen passes ----------
   const fsGeo = new THREE.BufferGeometry();
@@ -146,9 +152,9 @@ export function createEngine(THREE, canvas, opt = {}) {
     for (const r of rts) r.dispose(); rts.length = 0;
     const cap = Math.min(1, Math.sqrt((opt.maxPixels || 2.4e6) / (bw * bh)));
     rw = Math.max(2, Math.round(bw * q * cap)); rh = Math.max(2, Math.round(bh * q * cap));
-    const mk = (w, h, o = {}) => { const r = new THREE.WebGLRenderTarget(w, h, { type: RTT, depthBuffer: !!o.depth, samples: o.samples || 0 }); rts.push(r); return r; };
+    const mk = (w, h, o = {}) => { const r = new THREE.WebGLRenderTarget(w, h, { type: RTT, depthBuffer: !!o.depth, samples: o.samples || 0, ...(o.mips ? { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter } : {}) }); rts.push(r); return r; };
     sceneRT = mk(rw, rh, { depth: true, samples: MSAA });
-    reflRT = mk(Math.max(2, rw >> 1), Math.max(2, rh >> 1), { depth: true });
+    reflRT = mk(Math.max(2, rw >> 1), Math.max(2, rh >> 1), { depth: true, mips: reflMips });     // mip levels serve as the blurred reflection
     uRefl.value = reflRT.texture;
     bl = []; let w = rw >> 1, h = rh >> 1;
     for (let i = 0; i < 5; i++) { w = Math.max(2, w); h = Math.max(2, h); bl.push([mk(w, h), mk(w, h)]); w >>= 1; h >>= 1; }
@@ -352,13 +358,15 @@ export function createEngine(THREE, canvas, opt = {}) {
   // a reflective horizontal surface at the water level: open water by default, wet paving when given a map
   function mirror(o = {}) {
     const fog = scene.fog, C = v => new THREE.Color(v), u = {
-      tRefl: uRefl, tRip: { value: rippleTex }, tMap: { value: o.map || null }, tNoise: { value: noiseTex }, res: uRes, time: { value: 0 }, flow: { value: new THREE.Vector2(...(o.flow || [.012, .007])) },
+      tRefl: uRefl, tRip: { value: rippleTex }, tMap: { value: o.map || null }, tMapN: { value: o.mapN || null }, tNoise: { value: noiseTex }, res: uRes, time: { value: 0 }, flow: { value: new THREE.Vector2(...(o.flow || [.012, .007])) },
       strength: { value: o.strength ?? 1 }, f0: { value: o.f0 ?? .03 }, rough: { value: o.rough ?? .5 }, distort: { value: o.distort ?? .03 }, streak: { value: o.streak ?? 3 }, nScale: { value: o.nScale ?? .25 },
       useMap: { value: o.map ? 1 : 0 }, mapScale: { value: o.mapScale ?? 1 }, puddle: { value: o.puddle ?? 0 }, glint: { value: o.glint ?? 0 }, sunK: { value: o.sunK ?? 1 },
+      blur: { value: o.blur ?? 0 }, bump: { value: o.mapN ? o.bump ?? 0 : 0 }, band: { value: o.band ?? 0 }, bandCol: { value: new THREE.Vector3(...(o.bandCol || [1, 1, 1])) },
       deep: { value: C(o.deep ?? 0x050d14) }, amb: { value: C(o.amb ?? 0x10151a) }, sunDir: { value: e.sunDir || new THREE.Vector3(0, 1, 0) }, sunCol: { value: e.sunCol || C(0) },
       fogColor: { value: fog ? fog.color : C(0) }, fogDensity: { value: fog ? fog.density : 0 },
       plPos: { value: [0, 1, 2, 3].map(() => new THREE.Vector3(0, -999, 0)) }, plCol: { value: [0, 1, 2, 3].map(() => new THREE.Color(0, 0, 0)) },
     };
+    if (u.blur.value > 0 && !reflMips) { reflMips = true; alloc(); }
     const g = new THREE.PlaneGeometry(o.w, o.d); g.rotateX(-Math.PI / 2);
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: u, vertexShader: MIR_V, fragmentShader: MIR_F }));
     m.position.set(o.x || 0, yw + (o.lift || 0), o.z || 0); m.frustumCulled = false; scene.add(m); mirrors.push(m); timeU.push(u.time);
@@ -409,6 +417,8 @@ export function createEngine(THREE, canvas, opt = {}) {
     scene.clear(); scene.fog = null; scene.environment = null;
     if (envRT) { envRT.dispose(); envRT = null; }
     mirrors.length = 0; timeU.length = 0; yw = null; cur = null; e.sunDir = null; e.sunCol = null;
+    if (reflMips) { reflMips = false; alloc(); }
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   }
 
   const e = {
@@ -437,6 +447,7 @@ export function createEngine(THREE, canvas, opt = {}) {
       if (slow > 70 && q > .5) { q = Math.max(.5, q * .8); slow = 0; alloc(); }
     },
     render(t, dt, input) {
+      renderer.info.reset();
       if (!cur || !F) return;
       if (cur.update) cur.update(t, dt, input);
       for (const u of timeU) u.value = t;
