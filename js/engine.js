@@ -199,7 +199,7 @@ export function createEngine(THREE, canvas, opt = {}) {
   // tangent-space normal map from a height field (row 0 is the bottom of the texture)
   const normal = (f, w, h, k, o = {}) => data(w, h, d => {
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const i = y * w + x, dx = (f[y * w + (x + w - 1) % w] - f[y * w + (x + 1) % w]) * k, dy = (f[((y + h - 1) % h) * w + x] - f[((y + 1) % h) * w + x]) * k, l = 1 / Math.hypot(dx, dy, 1);
+      const i = y * w + x, dx = (f[y * w + (x + w - 1) % w] - f[y * w + (x + 1) % w]) * k, dy = (f[((y + h - 1) % h) * w + x] - f[((y + 1) % h) * w + x]) * k, l = 1 / Math.sqrt(dx * dx + dy * dy + 1);
       d[i * 4] = (dx * l * .5 + .5) * 255; d[i * 4 + 1] = (dy * l * .5 + .5) * 255; d[i * 4 + 2] = (l * .5 + .5) * 255; d[i * 4 + 3] = 255;
     }
   }, { ...o, srgb: false });
@@ -282,19 +282,25 @@ export function createEngine(THREE, canvas, opt = {}) {
     m.castShadow = o.cast !== false; m.receiveShadow = o.recv !== false; m.frustumCulled = false;
     (o.parent || scene).add(m); return m;
   }
-  // merge geometries (each optionally transformed and tinted) into one, with vertex colours
-  function merge(parts) {
-    let n = 0; const gs = parts.map(([g, m, c]) => { const k = g.index ? g.toNonIndexed() : g.clone(); if (m) k.applyMatrix4(m); if (!k.attributes.normal) k.computeVertexNormals(); n += k.attributes.position.count; return [k, c]; });
-    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), col = new Float32Array(n * 3), cc = new THREE.Color(); let o = 0;
+  // merge geometries (each optionally transformed and tinted) into one, with vertex colours. with index set, vertices
+  // shared between triangles stay shared, which is several times less work for the many-times-instanced figures
+  function merge(parts, index) {
+    let n = 0, ni = 0; const gs = parts.map(([g, m, c]) => {
+      const k = g.index && !(index && g.attributes.normal) ? g.toNonIndexed() : g.clone(); if (m) k.applyMatrix4(m); if (!k.attributes.normal) k.computeVertexNormals();
+      n += k.attributes.position.count; ni += k.index ? k.index.count : k.attributes.position.count; return [k, c];
+    });
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), col = new Float32Array(n * 3), cc = new THREE.Color(), idx = index ? new (n > 65535 ? Uint32Array : Uint16Array)(ni) : null; let o = 0, q = 0;
     for (const [k, c] of gs) {
       const cnt = k.attributes.position.count;
       pos.set(k.attributes.position.array, o * 3); nor.set(k.attributes.normal.array, o * 3); if (k.attributes.uv) uv.set(k.attributes.uv.array, o * 2);
       cc.set(c == null ? 0xffffff : c); for (let i = 0; i < cnt; i++) { col[(o + i) * 3] = cc.r; col[(o + i) * 3 + 1] = cc.g; col[(o + i) * 3 + 2] = cc.b; }
+      if (idx) { if (k.index) { const ia = k.index.array; for (let i = 0; i < ia.length; i++) idx[q++] = ia[i] + o; } else for (let i = 0; i < cnt; i++) idx[q++] = o + i; }
       o += cnt; k.dispose();
     }
     const out = new THREE.BufferGeometry();
     out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     out.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    if (idx) out.setIndex(new THREE.BufferAttribute(idx, 1));
     return out;
   }
   // swooping Chinese roof on an n-sided (or round) plan: steep at the ridge, flattening to the eave, corners turned up
