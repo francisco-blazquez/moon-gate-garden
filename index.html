@@ -23,6 +23,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 #panel[hidden]{display:none}
 .sc{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:6px 0 4px}
 .s{min-height:44px;padding:6px 8px;border-radius:12px;border:1px solid rgba(232,227,211,.22);background:transparent;color:var(--ink);font:inherit;font-size:14px;line-height:1.2;cursor:pointer}
+.s:last-child:nth-child(odd){grid-column:1/-1}
 .s[aria-checked=true]{background:var(--red);border-color:var(--red);color:#fff}
 .r{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
 #mstat{color:var(--dim);font-size:14px}
@@ -62,7 +63,7 @@ const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 const coarse=matchMedia('(pointer: coarse)').matches;
 const DEG=Math.PI/180,TAU=Math.PI*2,KEY='moon-gate-garden';
 const S={scene:'garden',depth:1,smooth:.6,flies:true,lite:false};
-const SCENES={garden:'Moon gate garden',temple:'Temple of Heaven',warriors:'Terracotta warriors',pudong:'Pudong skyline'};
+const SCENES={garden:'Moon gate garden',temple:'Temple of Heaven',warriors:'Terracotta warriors',pudong:'Pudong skyline',lujiazui:'Pudong from above'};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const clamp=(v,a=-1,b=1)=>Math.max(a,Math.min(b,v));

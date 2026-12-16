@@ -3,10 +3,10 @@
 // riverside promenade stand in front of the glass.
 import { TAU, rng } from '../engine.js';
 
-const BAY = .06, FLOOR = .08, TU = 16 * BAY, TV = 16 * FLOOR;        // one facade tile is 16 bays by 16 floors
+export const BAY = .06, FLOOR = .08, TU = 16 * BAY, TV = 16 * FLOOR;        // one facade tile is 16 bays by 16 floors
 
 // lit windows. 0: offices lit at random, 1: ribbon glazing, 2: flats and hotel rooms, 3: light fins running up the facade
-function facade(e, style, seed) {
+export function facade(e, style, seed) {
   return e.canvasTex(512, 512, x => {
     const rr = rng(seed);
     x.fillStyle = '#04060b'; x.fillRect(0, 0, 512, 512);
