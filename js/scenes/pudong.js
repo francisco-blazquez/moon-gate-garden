@@ -28,10 +28,10 @@ export function facade(e, style, seed) {
   }, { rep: [1, 1] });
 }
 
-const CITY_V = `attribute vec3 color; varying vec2 vUv; varying vec3 vCol, vN, vW;
+export const CITY_V = `attribute vec3 color; varying vec2 vUv; varying vec3 vCol, vN, vW;
 void main(){ vUv = uv; vCol = color; vN = mat3(modelMatrix) * normal; vec4 wp = modelMatrix * vec4(position, 1.); vW = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`;
 // a glass tower at night: its own lit windows, a dim reflection of the sky on the faces turned to the river, and the glow of the streets around its foot
-const CITY_F = `uniform sampler2D map; uniform vec3 fogColor, glass, street, tint; uniform float fogDensity, y0, K; varying vec2 vUv; varying vec3 vCol, vN, vW;
+export const CITY_F = `uniform sampler2D map; uniform vec3 fogColor, glass, street, tint; uniform float fogDensity, y0, K; varying vec2 vUv; varying vec3 vCol, vN, vW;
 void main(){
   vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
   float fac = .5 + .5 * dot(N, normalize(vec3(.5, .1, .86))), hgt = (vW.y - y0) / K;

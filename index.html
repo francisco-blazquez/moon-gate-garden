@@ -63,7 +63,7 @@ const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 const coarse=matchMedia('(pointer: coarse)').matches;
 const DEG=Math.PI/180,TAU=Math.PI*2,KEY='moon-gate-garden';
 const S={scene:'garden',depth:1,smooth:.6,flies:true,lite:false};
-const SCENES={garden:'Moon gate garden',temple:'Temple of Heaven',warriors:'Terracotta warriors',pudong:'Pudong skyline',lujiazui:'Pudong from above'};
+const SCENES={garden:'Moon gate garden',temple:'Temple of Heaven',warriors:'Terracotta warriors',pudong:'Pudong skyline',lujiazui:'Pudong from above',chengdu:'Chengdu bamboo grove',chongqing:'Chongqing river city'};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const clamp=(v,a=-1,b=1)=>Math.max(a,Math.min(b,v));
